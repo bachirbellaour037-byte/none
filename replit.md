@@ -68,4 +68,31 @@ Tables: `categories`, `products`, `users`, `cart_items`, `orders`, `order_items`
 - Secondary: #FFFFFF (White)
 - Text: #1A1A1A (Deep Charcoal)
 
+## Admin Dashboard (`artifacts/admin`, at `/admin/`)
+
+A secure, separate admin-only React+Vite application.
+
+### Access Control
+- URL: `/admin/`
+- Only `bellaoerhassan008@gmail.com` can access the dashboard
+- After Clerk sign-in, email is verified against the allowed admin email
+- Non-matching emails see an "Access Denied" screen immediately
+
+### Admin Dashboard Sections
+- **Overview** — Stats cards: Total Sales, Total Orders, New Customers (30d), Total Products, Pending Orders. Real-time polling every 10s.
+- **Order Management** — Full orders table with status dropdown (pending/confirmed/shipped/delivered/cancelled), tracking number input, customer details, and product expansion rows
+- **Product Manager** — Add new products with EN/AR/FR multilingual support, price, image, category, stock, shipping, featured toggle. Delete and toggle featured inline.
+- **Shipping Hub** — All orders with carrier selector (DHL, FedEx, Aramex, AliExpress, Algérie Poste, etc.), tracking number input, one-click "Ship" and "Delivered" actions, status stats cards
+- **Admin Profile** — Owner account info, store summary stats, password management via Clerk portal
+
+### Admin API Routes (all require Clerk JWT)
+- `GET /api/admin/stats` — Aggregated totals
+- `GET /api/admin/orders` — All orders with customer info and items
+- `PATCH /api/admin/orders/:id` — Update status and/or tracking number
+- `GET /api/admin/products` — All products with category names
+- `POST /api/admin/products` — Create product
+- `PATCH /api/admin/products/:id` — Update product fields
+- `DELETE /api/admin/products/:id` — Delete product
+- `GET /api/admin/customers` — All registered customers
+
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
