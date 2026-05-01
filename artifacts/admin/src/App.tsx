@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { ClerkProvider, SignIn, useClerk, useUser } from "@clerk/react";
+import { useEffect, useRef, useState } from "react";
+import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
@@ -84,6 +84,7 @@ function AccessDenied({ onSignOut }: { onSignOut: () => void }) {
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
 
   if (!isLoaded) {
     return (
@@ -105,9 +106,29 @@ function AuthGate({ children }: { children: React.ReactNode }) {
               <span className="text-2xl font-black text-gray-900">Vura</span>
               <span className="text-sm font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">Admin</span>
             </div>
-            <p className="text-gray-500 text-sm">Sign in with your owner account to continue</p>
+            <p className="text-gray-500 text-sm mb-3">
+              {mode === "signin" ? "سجّل دخولك بحساب المالك للمتابعة" : "أنشئ حسابك بإيميل المالك للمتابعة"}
+            </p>
+            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-100 p-1 mb-2">
+              <button
+                onClick={() => setMode("signin")}
+                className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${mode === "signin" ? "bg-yellow-400 text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+              >
+                تسجيل دخول
+              </button>
+              <button
+                onClick={() => setMode("signup")}
+                className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${mode === "signup" ? "bg-yellow-400 text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+              >
+                إنشاء حساب
+              </button>
+            </div>
           </div>
-          <SignIn routing="hash" />
+          {mode === "signin" ? (
+            <SignIn routing="hash" />
+          ) : (
+            <SignUp routing="hash" />
+          )}
         </div>
       </div>
     );
