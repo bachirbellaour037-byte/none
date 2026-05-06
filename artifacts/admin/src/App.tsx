@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -57,6 +57,51 @@ const clerkAppearance = {
   },
 };
 
+function AuthPageWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-yellow-50 to-white px-4">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <div className="inline-flex items-center gap-2 mb-2">
+            <div className="w-10 h-10 bg-yellow-400 rounded-xl flex items-center justify-center">
+              <span className="font-black text-gray-900 text-lg">V</span>
+            </div>
+            <span className="text-2xl font-black text-gray-900">Vura</span>
+            <span className="text-sm font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">Admin</span>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SignInPage() {
+  return (
+    <AuthPageWrapper>
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        fallbackRedirectUrl={`${basePath}/dashboard`}
+      />
+    </AuthPageWrapper>
+  );
+}
+
+function SignUpPage() {
+  return (
+    <AuthPageWrapper>
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+        fallbackRedirectUrl={`${basePath}/dashboard`}
+      />
+    </AuthPageWrapper>
+  );
+}
+
 function AccessDenied({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -66,15 +111,17 @@ function AccessDenied({ onSignOut }: { onSignOut: () => void }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
           </svg>
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">Access Denied</h1>
+        <h1 className="text-2xl font-bold text-gray-900">ممنوع الوصول</h1>
         <p className="text-gray-500 max-w-xs mx-auto">
-          This dashboard is restricted to the Vura store owner only.
+          لوحة التحكم مخصصة لمالك متجر Vura فقط.
+          <br />
+          <span className="text-sm text-gray-400 mt-1 block">{ADMIN_EMAIL}</span>
         </p>
         <button
           onClick={onSignOut}
           className="mt-4 px-6 py-2 bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-semibold rounded-lg transition-colors"
         >
-          Sign Out
+          تسجيل خروج
         </button>
       </div>
     </div>
@@ -84,7 +131,7 @@ function AccessDenied({ onSignOut }: { onSignOut: () => void }) {
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [, setLocation] = useLocation();
 
   if (!isLoaded) {
     return (
@@ -95,43 +142,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   if (!isSignedIn) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-yellow-50 to-white px-4">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 bg-yellow-400 rounded-xl flex items-center justify-center">
-                <span className="font-black text-gray-900 text-lg">V</span>
-              </div>
-              <span className="text-2xl font-black text-gray-900">Vura</span>
-              <span className="text-sm font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">Admin</span>
-            </div>
-            <p className="text-gray-500 text-sm mb-3">
-              {mode === "signin" ? "سجّل دخولك بحساب المالك للمتابعة" : "أنشئ حسابك بإيميل المالك للمتابعة"}
-            </p>
-            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-100 p-1 mb-2">
-              <button
-                onClick={() => setMode("signin")}
-                className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${mode === "signin" ? "bg-yellow-400 text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-              >
-                تسجيل دخول
-              </button>
-              <button
-                onClick={() => setMode("signup")}
-                className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${mode === "signup" ? "bg-yellow-400 text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-              >
-                إنشاء حساب
-              </button>
-            </div>
-          </div>
-          {mode === "signin" ? (
-            <SignIn routing="hash" />
-          ) : (
-            <SignUp routing="hash" />
-          )}
-        </div>
-      </div>
-    );
+    setLocation("/sign-in");
+    return null;
   }
 
   const email = user?.primaryEmailAddress?.emailAddress;
@@ -161,11 +173,13 @@ function AppRoutes() {
   return (
     <Switch>
       <Route path="/" component={() => <Redirect to="/dashboard" />} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/orders" component={Orders} />
-      <Route path="/products" component={Products} />
-      <Route path="/shipping" component={Shipping} />
-      <Route path="/profile" component={Profile} />
+      <Route path="/sign-in/*?" component={SignInPage} />
+      <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/dashboard" component={() => <AuthGate><Dashboard /></AuthGate>} />
+      <Route path="/orders" component={() => <AuthGate><Orders /></AuthGate>} />
+      <Route path="/products" component={() => <AuthGate><Products /></AuthGate>} />
+      <Route path="/shipping" component={() => <AuthGate><Shipping /></AuthGate>} />
+      <Route path="/profile" component={() => <AuthGate><Profile /></AuthGate>} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -178,14 +192,14 @@ function ClerkProviderWithRoutes() {
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
       appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
-        <AuthGate>
-          <AppRoutes />
-        </AuthGate>
+        <AppRoutes />
       </QueryClientProvider>
     </ClerkProvider>
   );
