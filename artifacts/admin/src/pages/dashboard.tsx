@@ -1,12 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/layout";
 import { ShoppingCart, DollarSign, Users, Package, Clock } from "lucide-react";
-
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-function apiFetch(path: string) {
-  return fetch(`/api${path}`, { headers: { "Content-Type": "application/json" } }).then((r) => r.json());
-}
+import { useAuthFetch } from "@/hooks/use-auth-fetch";
 
 interface Stats {
   totalOrders: number;
@@ -36,18 +31,8 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-red-100 text-red-800",
 };
 
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  color,
-  sub,
-}: {
-  label: string;
-  value: string;
-  icon: any;
-  color: string;
-  sub?: string;
+function StatCard({ label, value, icon: Icon, color, sub }: {
+  label: string; value: string; icon: any; color: string; sub?: string;
 }) {
   return (
     <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
@@ -66,15 +51,17 @@ function StatCard({
 }
 
 export default function Dashboard() {
+  const authFetch = useAuthFetch();
+
   const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
     queryKey: ["admin-stats"],
-    queryFn: () => apiFetch("/admin/stats"),
+    queryFn: () => authFetch("/admin/stats"),
     refetchInterval: 10_000,
   });
 
   const { data: orders = [], isLoading: ordersLoading } = useQuery<AdminOrder[]>({
     queryKey: ["admin-orders"],
-    queryFn: () => apiFetch("/admin/orders"),
+    queryFn: () => authFetch("/admin/orders"),
     refetchInterval: 10_000,
   });
 
@@ -89,34 +76,14 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            label="Total Sales"
-            value={statsLoading ? "—" : `$${(stats?.totalSales ?? 0).toFixed(2)}`}
-            icon={DollarSign}
-            color="bg-yellow-100 text-yellow-700"
-            sub="All time revenue"
-          />
-          <StatCard
-            label="Total Orders"
-            value={statsLoading ? "—" : String(stats?.totalOrders ?? 0)}
-            icon={ShoppingCart}
-            color="bg-blue-100 text-blue-700"
-            sub={`${stats?.pendingOrders ?? 0} pending`}
-          />
-          <StatCard
-            label="New Customers"
-            value={statsLoading ? "—" : String(stats?.newCustomers ?? 0)}
-            icon={Users}
-            color="bg-green-100 text-green-700"
-            sub="Last 30 days"
-          />
-          <StatCard
-            label="Products"
-            value={statsLoading ? "—" : String(stats?.totalProducts ?? 0)}
-            icon={Package}
-            color="bg-purple-100 text-purple-700"
-            sub="Active listings"
-          />
+          <StatCard label="Total Sales" value={statsLoading ? "—" : `$${(stats?.totalSales ?? 0).toFixed(2)}`}
+            icon={DollarSign} color="bg-yellow-100 text-yellow-700" sub="All time revenue" />
+          <StatCard label="Total Orders" value={statsLoading ? "—" : String(stats?.totalOrders ?? 0)}
+            icon={ShoppingCart} color="bg-blue-100 text-blue-700" sub={`${stats?.pendingOrders ?? 0} pending`} />
+          <StatCard label="New Customers" value={statsLoading ? "—" : String(stats?.newCustomers ?? 0)}
+            icon={Users} color="bg-green-100 text-green-700" sub="Last 30 days" />
+          <StatCard label="Products" value={statsLoading ? "—" : String(stats?.totalProducts ?? 0)}
+            icon={Package} color="bg-purple-100 text-purple-700" sub="Active listings" />
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

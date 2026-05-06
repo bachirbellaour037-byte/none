@@ -133,6 +133,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { signOut } = useClerk();
   const [, setLocation] = useLocation();
 
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      setLocation("/sign-in");
+    }
+  }, [isLoaded, isSignedIn, setLocation]);
+
   if (!isLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -142,7 +148,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   if (!isSignedIn) {
-    setLocation("/sign-in");
     return null;
   }
 

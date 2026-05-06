@@ -3,17 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/layout";
 import { Truck, Package, CheckCircle, Clock, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-function apiFetch(path: string, options?: RequestInit) {
-  return fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  }).then(async (r) => {
-    if (!r.ok) throw new Error(await r.text());
-    if (r.status === 204) return null;
-    return r.json();
-  });
-}
+import { useAuthFetch } from "@/hooks/use-auth-fetch";
 
 interface AdminOrder {
   id: number;
@@ -51,7 +41,7 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-red-100 text-red-800",
 };
 
-function ShippingRow({ order }: { order: AdminOrder }) {
+function ShippingRow({ order, authFetch }: { order: AdminOrder; authFetch: ReturnType<typeof useAuthFetch> }) {
   const [tracking, setTracking] = useState(order.trackingNumber ?? "");
   const [carrier, setCarrier] = useState("dhl");
   const qc = useQueryClient();
@@ -59,7 +49,7 @@ function ShippingRow({ order }: { order: AdminOrder }) {
 
   const update = useMutation({
     mutationFn: (body: { trackingNumber?: string; status?: string }) =>
-      apiFetch(`/admin/orders/${order.id}`, { method: "PATCH", body: JSON.stringify(body) }),
+      authFetch(`/admin/orders/${order.id}`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
       toast({ title: "Shipping updated", description: `Order #${order.id} saved.` });
@@ -99,11 +89,8 @@ function ShippingRow({ order }: { order: AdminOrder }) {
         </span>
       </td>
       <td className="px-4 py-3">
-        <select
-          value={carrier}
-          onChange={(e) => setCarrier(e.target.value)}
-          className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-gray-50 max-w-[140px]"
-        >
+        <select value={carrier} onChange={(e) => setCarrier(e.target.value)}
+          className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-gray-50 max-w-[140px]">
           {CARRIERS.map((c) => (
             <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
           ))}
@@ -111,28 +98,20 @@ function ShippingRow({ order }: { order: AdminOrder }) {
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={tracking}
-            onChange={(e) => setTracking(e.target.value)}
+          <input type="text" value={tracking} onChange={(e) => setTracking(e.target.value)}
             placeholder={hasTracking ? order.trackingNumber! : "Enter tracking #"}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 w-32 focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-gray-50"
-          />
-          <button
-            onClick={() => update.mutate({ trackingNumber: tracking, status: "shipped" })}
+            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 w-32 focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-gray-50" />
+          <button onClick={() => update.mutate({ trackingNumber: tracking, status: "shipped" })}
             disabled={update.isPending || (!tracking && !order.trackingNumber)}
-            className="px-3 py-1.5 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-40 text-gray-900 text-xs font-bold rounded-lg transition-colors flex items-center gap-1"
-          >
+            className="px-3 py-1.5 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-40 text-gray-900 text-xs font-bold rounded-lg transition-colors flex items-center gap-1">
             {update.isPending ? "…" : <><Truck size={12} /> Ship</>}
           </button>
         </div>
       </td>
       <td className="px-4 py-3">
-        <button
-          onClick={() => update.mutate({ status: "delivered" })}
+        <button onClick={() => update.mutate({ status: "delivered" })}
           disabled={update.isPending || order.status === "delivered"}
-          className="px-2 py-1.5 bg-green-100 hover:bg-green-200 disabled:opacity-40 text-green-800 text-xs font-bold rounded-lg transition-colors flex items-center gap-1"
-        >
+          className="px-2 py-1.5 bg-green-100 hover:bg-green-200 disabled:opacity-40 text-green-800 text-xs font-bold rounded-lg transition-colors flex items-center gap-1">
           <CheckCircle size={12} /> Delivered
         </button>
       </td>
@@ -143,16 +122,16 @@ function ShippingRow({ order }: { order: AdminOrder }) {
 export default function Shipping() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"unshipped" | "all" | "shipped">("unshipped");
+  const authFetch = useAuthFetch();
 
   const { data: orders = [], isLoading } = useQuery<AdminOrder[]>({
     queryKey: ["admin-orders"],
-    queryFn: () => apiFetch("/admin/orders"),
+    queryFn: () => authFetch("/admin/orders"),
     refetchInterval: 15_000,
   });
 
   const filtered = orders.filter((o) => {
-    const matchSearch = !search ||
-      String(o.id).includes(search) ||
+    const matchSearch = !search || String(o.id).includes(search) ||
       (o.customerEmail ?? "").toLowerCase().includes(search.toLowerCase());
     const matchFilter =
       filter === "all" ||
@@ -196,11 +175,9 @@ export default function Shipping() {
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text" placeholder="Search by order # or customer…"
+            <input type="text" placeholder="Search by order # or customer…"
               value={search} onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white w-full"
-            />
+              className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white w-full" />
           </div>
           <div className="flex gap-1 bg-gray-100 p-1 rounded-xl">
             {(["unshipped", "all", "shipped"] as const).map((f) => (
@@ -231,7 +208,7 @@ export default function Shipping() {
                   {filtered.length === 0 ? (
                     <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-400 text-sm">No orders match your filter</td></tr>
                   ) : filtered.map((order) => (
-                    <ShippingRow key={order.id} order={order} />
+                    <ShippingRow key={order.id} order={order} authFetch={authFetch} />
                   ))}
                 </tbody>
               </table>

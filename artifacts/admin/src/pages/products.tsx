@@ -1,19 +1,9 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/components/layout";
-import { Plus, Trash2, Star, Edit2, X, Check } from "lucide-react";
+import { Plus, Trash2, Star, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-function apiFetch(path: string, options?: RequestInit) {
-  return fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  }).then(async (r) => {
-    if (!r.ok) throw new Error(await r.text());
-    if (r.status === 204) return null;
-    return r.json();
-  });
-}
+import { useAuthFetch } from "@/hooks/use-auth-fetch";
 
 interface Product {
   id: number;
@@ -48,7 +38,11 @@ const BLANK_FORM = {
   freeShipping: false, featured: false,
 };
 
-function AddProductModal({ onClose, categories }: { onClose: () => void; categories: Category[] }) {
+function AddProductModal({ onClose, categories, authFetch }: {
+  onClose: () => void;
+  categories: Category[];
+  authFetch: ReturnType<typeof useAuthFetch>;
+}) {
   const [form, setForm] = useState(BLANK_FORM);
   const [tab, setTab] = useState<"en" | "ar" | "fr">("en");
   const qc = useQueryClient();
@@ -56,14 +50,14 @@ function AddProductModal({ onClose, categories }: { onClose: () => void; categor
 
   const create = useMutation({
     mutationFn: (body: object) =>
-      apiFetch("/admin/products", { method: "POST", body: JSON.stringify(body) }),
+      authFetch("/admin/products", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-stats"] });
-      toast({ title: "Product created!" });
+      toast({ title: "✅ تم إضافة المنتج بنجاح!", description: "سيظهر في المتجر الرئيسي الآن." });
       onClose();
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "خطأ", description: e.message, variant: "destructive" }),
   });
 
   const f = (k: keyof typeof BLANK_FORM) => (
@@ -98,7 +92,7 @@ function AddProductModal({ onClose, categories }: { onClose: () => void; categor
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="font-black text-gray-900">Add New Product</h3>
+          <h3 className="font-black text-gray-900">إضافة منتج جديد</h3>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-500">
             <X size={16} />
           </button>
@@ -179,17 +173,19 @@ function AddProductModal({ onClose, categories }: { onClose: () => void; categor
 
           {form.imageUrl && (
             <div className="rounded-xl overflow-hidden bg-gray-100 h-32 w-32">
-              <img src={form.imageUrl} alt="preview" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
+              <img src={form.imageUrl} alt="preview" className="w-full h-full object-cover"
+                onError={(e) => (e.currentTarget.style.display = "none")} />
             </div>
           )}
 
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-              Cancel
+            <button type="button" onClick={onClose}
+              className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+              إلغاء
             </button>
             <button type="submit" disabled={create.isPending}
               className="flex-1 py-2.5 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-gray-900 font-bold rounded-xl transition-colors text-sm">
-              {create.isPending ? "Creating…" : "Create Product"}
+              {create.isPending ? "جاري الإضافة…" : "إضافة المنتج"}
             </button>
           </div>
         </form>
@@ -203,30 +199,31 @@ export default function Products() {
   const [search, setSearch] = useState("");
   const qc = useQueryClient();
   const { toast } = useToast();
+  const authFetch = useAuthFetch();
 
   const { data: products = [], isLoading } = useQuery<Product[]>({
     queryKey: ["admin-products"],
-    queryFn: () => apiFetch("/admin/products"),
+    queryFn: () => authFetch("/admin/products"),
   });
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["categories"],
-    queryFn: () => apiFetch("/categories"),
+    queryFn: () => fetch("/api/categories").then((r) => r.json()),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => apiFetch(`/admin/products/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) => authFetch(`/admin/products/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-stats"] });
-      toast({ title: "Product deleted" });
+      toast({ title: "تم حذف المنتج" });
     },
-    onError: () => toast({ title: "Delete failed", variant: "destructive" }),
+    onError: () => toast({ title: "فشل الحذف", variant: "destructive" }),
   });
 
   const toggleFeatured = useMutation({
     mutationFn: ({ id, featured }: { id: number; featured: boolean }) =>
-      apiFetch(`/admin/products/${id}`, { method: "PATCH", body: JSON.stringify({ featured }) }),
+      authFetch(`/admin/products/${id}`, { method: "PATCH", body: JSON.stringify({ featured }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-products"] }),
   });
 
@@ -251,7 +248,7 @@ export default function Products() {
             </div>
             <button onClick={() => setShowAdd(true)}
               className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold rounded-xl text-sm transition-colors shadow-sm">
-              <Plus size={16} /> Add Product
+              <Plus size={16} /> إضافة منتج
             </button>
           </div>
         </div>
@@ -302,19 +299,15 @@ export default function Products() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => toggleFeatured.mutate({ id: p.id, featured: !p.featured })}
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${p.featured ? "bg-yellow-400 text-gray-900" : "bg-gray-100 text-gray-400 hover:bg-gray-200"}`}
-                        >
+                        <button onClick={() => toggleFeatured.mutate({ id: p.id, featured: !p.featured })}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${p.featured ? "bg-yellow-400 text-gray-900" : "bg-gray-100 text-gray-400 hover:bg-gray-200"}`}>
                           <Star size={14} className={p.featured ? "fill-current" : ""} />
                         </button>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id); }}
+                        <button onClick={() => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id); }}
                           disabled={deleteMutation.isPending}
-                          className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                        >
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                           <Trash2 size={14} />
                         </button>
                       </td>
@@ -327,7 +320,7 @@ export default function Products() {
         </div>
       </div>
 
-      {showAdd && <AddProductModal onClose={() => setShowAdd(false)} categories={categories} />}
+      {showAdd && <AddProductModal onClose={() => setShowAdd(false)} categories={categories} authFetch={authFetch} />}
     </AdminLayout>
   );
 }
