@@ -172,7 +172,7 @@ function ClerkQueryClientCacheInvalidator() {
 function AppRoutes() {
   return (
     <Switch>
-      <Route path="/" component={() => <Redirect to="/dashboard" />} />
+      <Route path="/" component={() => <Redirect to="/sign-up" />} />
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/dashboard" component={() => <AuthGate><Dashboard /></AuthGate>} />
