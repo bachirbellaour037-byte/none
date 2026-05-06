@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, like, gte, lte, desc, asc, sql } from "drizzle-orm";
+import { eq, ilike, or, gte, lte, desc, asc, sql } from "drizzle-orm";
 import { db, productsTable, categoriesTable } from "@workspace/db";
 import {
   ListProductsQueryParams,
@@ -74,7 +74,13 @@ router.get("/products", async (req, res): Promise<void> => {
   const { search, category, minPrice, maxPrice, sort, page = 1, limit = 20 } = parsed.data;
 
   const conditions = [];
-  if (search) conditions.push(like(productsTable.name, `%${search}%`));
+  if (search) conditions.push(
+    or(
+      ilike(productsTable.name, `%${search}%`),
+      ilike(sql`coalesce(${productsTable.nameAr}, '')`, `%${search}%`),
+      ilike(sql`coalesce(${productsTable.nameFr}, '')`, `%${search}%`),
+    )!
+  );
   if (minPrice != null) conditions.push(gte(sql`${productsTable.price}::numeric`, minPrice));
   if (maxPrice != null) conditions.push(lte(sql`${productsTable.price}::numeric`, maxPrice));
 
